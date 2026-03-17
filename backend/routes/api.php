@@ -15,7 +15,7 @@ Route::get('/user', function (Request $request) {
 
 Route::post('/register',[AuthController::class,'register'])->name('register');
 Route::post('/login',[AuthController::class,'login'])->name('login');
-Route::get('/user',[AuthController::class,'fetchUser'])->name('fetchUser');
+Route::get('/user',[AuthController::class,'fetchUser'])->name('fetchUser')->middleware('auth:sanctum');
 Route::post('/logout',[AuthController::class,'logout'])->name('logout');
 
 Route::get('/questions',[QuestionsController::class , 'index'])->name('questions.index');
@@ -29,6 +29,7 @@ Route::get('/favorites', [FavoriteController::class,'index'])->middleware('auth:
 Route::post('/favorites/{question_id}/toggle',[FavoriteController::class,'toggle'])->middleware('auth:sanctum')->name('favorites.toggle');
 
 Route::post('/questions/{questionId}/response',[ResponseController::class,'store'])->middleware('auth:sanctum')->name('response.store');
+Route::delete('/responses/{id}',[ResponseController::class,'destroy'])->middleware('auth:sanctum')->name('response.destroy');
 
 Route::get('/admin',[AdminController::class,'inde'])->middleware('auth:sanctum')->name('admin.index');
 Route::post('/admin/{id}/delete-user',[AdminController::class,'destroy'])->middleware('auth:sanctum')->name('admin.delete');

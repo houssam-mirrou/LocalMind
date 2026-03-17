@@ -56,6 +56,8 @@ class ResponseController extends Controller
             'user_id' => auth('sanctum')->id(),
         ]);
 
+        $responseModel = Response::with('user')->find($responseModel->id);
+
         // Fixed the redirect()->json() bug here!
         return response()->json([
             'message' => 'You\'ve responded to the question',
@@ -90,8 +92,14 @@ class ResponseController extends Controller
     #[OA\Response(response: 401, description: 'Unauthenticated')]
     public function destroy(string $id)
     {
-        $responseModel = Response::findOrFail($id);
-        $responseModel->delete();
+        $response = Response::findOrFail($id);
+        $user = auth('sanctum')->user();
+
+        if ($response->user_id !== $user->id && $user->role !== 'admin') {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        $response->delete();
 
         return response()->json([
             'message' => 'It has been deleted successfully'

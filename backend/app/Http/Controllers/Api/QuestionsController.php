@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Favorite;
 use App\Models\Question;
+use App\Models\Response;
 use Illuminate\Http\Request;
 use OpenApi\Attributes as OA; // <-- Required Import
 
@@ -27,7 +28,7 @@ class QuestionsController extends Controller
     )]
     public function index()
     {
-        $questions = Question::with('user')->get();
+        $questions = Question::with('user')->withCount('responses')->get();
         return response()->json([
             'questions' => $questions
         ], 200);
@@ -106,7 +107,7 @@ class QuestionsController extends Controller
     #[OA\Response(response: 404, description: 'Question not found')]
     public function show(string $id)
     {
-        $question = Question::findOrFail($id);
+        $question = Question::with(['user', 'responses'])->findOrFail($id);
         $isfavorite = false;
 
         if (auth('sanctum')->check()) {

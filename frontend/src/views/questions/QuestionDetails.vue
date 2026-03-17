@@ -2,41 +2,40 @@
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useQuestionStore } from '../../stores/questions'; 
+import { useAuthStore } from '../../stores/auth';
+import { useResponseStore } from '../../stores/responses';
 
 const route = useRoute();
 const router = useRouter();
 const questionStore = useQuestionStore();
+const authStore = useAuthStore();
+const responseStore = useResponseStore();
 
-// Grab the ID from the URL (e.g., /questions/5 -> id is '5')
+// Grab the ID from the URL
 const questionId = route.params.id as string;
 
 // Form state for the new answer
 const newAnswer = ref('');
 const answerError = ref('');
 
-// --- MOCK AUTH (Replace these with your actual Auth Store later) ---
-const isAuthenticated = ref(true);
-const currentUser = ref({ id: 1, role: 'admin' });
-// -------------------------------------------------------------------
+// Authentication computed properties
+const isAuthenticated = computed(() => !!authStore.token);
+const currentUser = computed(() => authStore.user);
 
 // Fetch the question data when the page loads
 onMounted(async () => {
     await questionStore.get_question(questionId);
 });
 
-// Use a computed property for cleaner access in the template
+// Reactively grab the question and favorite status from the store
 const question = computed(() => questionStore.question);
-
-
-// Check if current user has favorited (Assumes your backend sends an array of favorited user IDs or similar)
-// For now, defaulting to false until hooked up to real data
 const isFavorited = computed(() => questionStore.isfavorite);
-
 
 const toggleFavorite = async () => {
     try {
         await questionStore.toggle_favorite(questionId);
-        // Update the local state after successful toggle
+        // Note: It's usually better to let the store handle its own state mutations, 
+        // but this works fine if your store allows direct modification!
         questionStore.isfavorite = !questionStore.isfavorite;
     } catch (error) {
         console.error('Failed to toggle favorite', error);
@@ -46,23 +45,31 @@ const toggleFavorite = async () => {
 const deleteQuestion = async () => {
     if (confirm('Delete this question permanently?')) {
         await questionStore.delete_question(questionId);
-        router.push('/questions'); // Send them back to the feed after deleting!
+        router.push('/questions');
     }
 };
 
 const deleteResponse = async (responseId: number) => {
     if (confirm('Delete this answer?')) {
-        // TODO: Call your backend API -> await api.delete(`/responses/${responseId}`)
-        
-        // Optimistic UI update: remove the response from the screen instantly
-        if (question.value) {
-            question.value.responses = question.value.responses.filter(r => r.id !== responseId);
+        try {
+            await responseStore.delete_response(responseId);
+            
+            // Optimistic UI update: instantly remove the deleted response from the screen
+            if (question.value && question.value.responses) {
+                question.value.responses = question.value.responses.filter(
+                    (r: any) => r.id !== responseId
+                );
+            }
+        } catch (error) {
+            console.error("Failed to delete response:", error);
+            alert("Failed to delete answer. Please try again.");
         }
     }
 };
 
 const submitAnswer = async () => {
-    if (newAnswer.value.length < 5) {
+    // Basic frontend validation
+    if (newAnswer.value.trim().length < 5) {
         answerError.value = "Your answer must be at least 5 characters.";
         return;
     }
@@ -70,19 +77,39 @@ const submitAnswer = async () => {
     answerError.value = '';
     
     try {
-        // TODO: Call backend -> const res = await api.post(`/questions/${questionId}/responses`, { body: newAnswer.value })
+        const credentials = { body: newAnswer.value };
+        const response = await responseStore.make_response(questionId, credentials);
         
-        // Clear the form
+        // Optimistic UI update: push the new answer to the top of the list
+        if (question.value && response.data?.response) {
+            if (!question.value.responses) {
+                question.value.responses = [];
+            }
+            question.value.responses.unshift(response.data.response);
+        }
+        
         newAnswer.value = '';
+        alert("Answer posted successfully!");
         
-        // In a real scenario, you'd push the 'res.data.response' to the question.responses array here!
-        alert("Answer posted successfully!"); 
-    } catch (error) {
-        console.error(error);
+    } catch (error: any) {
+        console.error("Failed to post answer:", error);
+        
+        // Cleaned up error handling logic
+        const status = error.response?.status;
+        
+        if (status === 401) {
+            answerError.value = "You must be logged in to post an answer. Please log in first.";
+        } else if (status === 422) {
+            answerError.value = error.response?.data?.message || "Invalid answer content.";
+        } else if (status === 404) {
+            answerError.value = "Question not found.";
+        } else {
+            answerError.value = error.response?.data?.message || "Failed to post answer due to a server error.";
+        }
     }
 };
 
-// Quick helper to replace Laravel's diffForHumans()
+// Date formatter
 const timeAgo = (dateString: string) => {
     const date = new Date(dateString);
     const now = new Date();
@@ -138,7 +165,7 @@ const timeAgo = (dateString: string) => {
                         {{ question.body }}
                     </div>
 
-                    <div v-if="isAuthenticated && (currentUser.role === 'admin' || currentUser.id === question.user_id)" 
+                    <div v-if="isAuthenticated && (currentUser?.role === 'admin' || currentUser?.id === question.user_id)" 
                          class="flex gap-3 pt-6 border-t border-gray-50">
                         <router-link :to="`/questions/${question.id}/edit`"
                             class="text-sm font-bold text-blue-600 bg-blue-50 px-4 py-2 rounded-lg hover:bg-blue-100 transition">
@@ -167,7 +194,7 @@ const timeAgo = (dateString: string) => {
                                     <span class="text-gray-400 text-xs">{{ timeAgo(response.created_at) }}</span>
                                 </div>
 
-                                <button v-if="isAuthenticated && (currentUser.role === 'admin' || currentUser.id === response.user_id)" 
+                                <button v-if="isAuthenticated && (currentUser?.role === 'admin' || currentUser?.id === response.user_id)" 
                                         @click="deleteResponse(response.id)"
                                         class="text-gray-300 hover:text-red-500 transition opacity-0 group-hover:opacity-100">
                                     <i class="fa-solid fa-trash-can"></i>

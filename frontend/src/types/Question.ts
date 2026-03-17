@@ -1,3 +1,4 @@
+import type { Response } from "./Response";
 import type { User } from "./User";
 
 export interface Question {
@@ -8,4 +9,5 @@ export interface Question {
   created_at:string
   updated_at:string
   user:User
+  responses:Response[]
 }

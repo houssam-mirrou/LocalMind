@@ -133,7 +133,7 @@ const formatDate = (dateString: string) => {
                             <div class="flex items-center gap-6">
                                 <span class="text-sm text-gray-500 flex items-center gap-1.5">
                                     <i class="fa-regular fa-comment text-indigo-500"></i>
-                                    <strong>{{ question.responses?.length || 0 }}</strong> answers
+                                    <strong>{{ question.responses_count || 0 }}</strong> answers
                                 </span>
                                 
                                 <button v-if="currentUserId" @click.prevent="handleFavorite(question.id)"

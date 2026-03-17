@@ -8,6 +8,8 @@ const auth = useAuthStore();
 onMounted(async()=> {
   if(auth.token){
     await auth.fetchUser();
+    console.log(auth.user);
+
   }
 });
 
